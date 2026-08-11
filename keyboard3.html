@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedType Shooter: Key Unlock & Finger Guide</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0d1b2a 0%, #1b263b 100%);
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --text-main: #ffffff;
+            --accent-cyan: #00f2fe;
+            --accent-purple: #9d4edd;
+            --correct-green: #00e676;
+            --error-pink: #ff0055;
+            --key-bg: #2a2a48;
+            --key-border: #3d3d6b;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            text-align: center;
+            margin: 0;
+            padding: 15px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            margin: 5px 0;
+            background: linear-gradient(45deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .subtitle { color: #8d99ae; margin-top: 0; margin-bottom: 15px; font-size: 1rem; }
+
+        #game-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 20px;
+            width: 100%;
+            max-width: 850px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 10px 20px;
+            border-radius: 12px;
+        }
+
+        .stat-box { display: flex; flex-direction: column; align-items: center; }
+        .stat-label { font-size: 0.75rem; color: #8d99ae; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-size: 1.4rem; font-weight: bold; color: var(--accent-cyan); }
+
+        .vitals-container { width: 30%; text-align: left; }
+        .vitals-bar-bg { background: #333; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 5px; }
+        #vitals-fill { background: var(--correct-green); height: 100%; width: 100%; transition: width 0.3s ease, background-color 0.3s ease; }
+
+        /* Shooter Canvas Area */
+        #game-stage {
+            position: relative;
+            width: 100%;
+            height: 260px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px dashed rgba(0, 242, 254, 0.3);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+
+        .patient-line {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--error-pink);
+            box-shadow: 0 0 10px var(--error-pink);
+        }
+
+        /* Targets & Lasers */
+        .target-orb {
+            position: absolute;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ff0055 20%, #80002a 100%);
+            border: 2px solid #ff6699;
+            box-shadow: 0 0 15px rgba(255, 0, 85, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            font-weight: 900;
+            color: #fff;
+            text-transform: uppercase;
+        }
+
+        .laser-beam {
+            position: absolute;
+            width: 6px;
+            height: 20px;
+            background: var(--accent-cyan);
+            box-shadow: 0 0 12px var(--accent-cyan);
+            border-radius: 3px;
+            transition: all 0.15s ease-out;
+        }
+
+        /* Keyboard Layout */
+        #keyboard {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 16px;
+            align-items: center;
+        }
+
+        .kb-row { display: flex; gap: 6px; justify-content: center; width: 100%; }
+
+        .key {
+            background: var(--key-bg);
+            border: 1px solid var(--key-border);
+            border-radius: 8px;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #d1d5db;
+            box-shadow: 0 3px 0 var(--key-border);
+            transition: all 0.2s ease;
+            opacity: 0.2; /* Locked default */
+        }
+
+        .key.active { opacity: 1; border-color: var(--accent-cyan); }
+        .key.press-correct { background: var(--correct-green) !important; color: #000 !important; transform: translateY(2px); }
+        .key.press-error { background: var(--error-pink) !important; color: #fff !important; transform: translateY(2px); }
+
+        /* INSTRUCTION MODAL OVERLAY */
+        #instruction-modal {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(13, 27, 42, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+            box-sizing: border-box;
+            z-index: 20;
+        }
+
+        #modal-title { font-size: 1.8rem; color: var(--accent-cyan); margin-bottom: 10px; text-transform: uppercase; }
+        #modal-subtitle { color: #a0aab0; margin-bottom: 20px; font-size: 1rem; }
+        
+        .guide-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            width: 90%;
+            max-width: 600px;
+            text-align: left;
+            margin-bottom: 25px;
+        }
+
+        .guide-item { display: flex; align-items: center; gap: 15px; margin-bottom: 12px; font-size: 1.05rem; }
+        .finger-badge {
+            background: var(--accent-purple);
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            min-width: 100px;
+            text-align: center;
+        }
+
+        .start-btn {
+            background: linear-gradient(45deg, var(--accent-cyan), #00c6ff);
+            color: #000;
+            border: none;
+            padding: 12px 35px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.5);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .start-btn:hover { transform: scale(1.05); box-shadow: 0 0 25px rgba(0, 242, 254, 0.8); }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <h1>MedType Shooter</h1>
+    <p class="subtitle">Master reach mechanics to shoot down medical pathogens!</p>
+
+    <div id="game-card">
+        <!-- Stats Dashboard -->
+        <div class="stats-bar">
+            <div class="vitals-container">
+                <span class="stat-label">Patient Vitals</span>
+                <div class="vitals-bar-bg"><div id="vitals-fill"></div></div>
+            </div>
+            <div class="stat-box"><span class="stat-label">Level</span><span class="stat-value" id="level-val">1</span></div>
+            <div class="stat-box"><span class="stat-label">Score</span><span class="stat-value" id="score-val">0</span></div>
+            <div class="stat-box"><span class="stat-label">Destroyed</span><span class="stat-value" id="kills-val">0</span></div>
+        </div>
+
+        <!-- Stage Area -->
+        <div id="game-stage">
+            <div class="patient-line"></div>
+        </div>
+
+        <!-- Keyboard Display -->
+        <div id="keyboard">
+            <div class="kb-row">
+                <div class="key" id="key-q">Q</div><div class="key" id="key-w">W</div><div class="key" id="key-e">E</div><div class="key" id="key-r">R</div><div class="key" id="key-t">T</div>
+                <div class="key" id="key-y">Y</div><div class="key" id="key-u">U</div><div class="key" id="key-i">I</div><div class="key" id="key-o">O</div><div class="key" id="key-p">P</div>
+            </div>
+            <div class="kb-row">
+                <div class="key" id="key-a">A</div><div class="key" id="key-s">S</div><div class="key" id="key-d">D</div><div class="key" id="key-f">F</div><div class="key" id="key-g">G</div>
+                <div class="key" id="key-h">H</div><div class="key" id="key-j">J</div><div class="key" id="key-k">K</div><div class="key" id="key-l">L</div><div class="key" id="key-semicolon">;</div>
+            </div>
+            <div class="kb-row">
+                <div class="key" id="key-z">Z</div><div class="key" id="key-x">X</div><div class="key" id="key-c">C</div><div class="key" id="key-v">V</div><div class="key" id="key-b">B</div>
+                <div class="key" id="key-n">N</div><div class="key" id="key-m">M</div>
+            </div>
+        </div>
+
+        <!-- INSTRUCTION MODAL -->
+        <div id="instruction-modal">
+            <h2 id="modal-title">Level 1: Home Row Anchors</h2>
+            <p id="modal-subtitle">Position your fingers on the home row base before proceeding.</p>
+            
+            <div class="guide-box" id="guide-content">
+                <!-- Dynamically populated based on level -->
+            </div>
+
+            <button class="start-btn" id="start-btn" onclick="startStage()">ENGAGE SHIFT</button>
+        </div>
+    </div>
+
+<script>
+    // Audio Synthesizer
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playSound(type) {
+        if (!audioCtx) audioCtx = new AudioContext();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'laser') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        } else if (type === 'boom') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.15);
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+        } else if (type === 'error') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+        } else if (type === 'win') {
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((freq, index) => {
+                const noteOsc = audioCtx.createOscillator();
+                const noteGain = audioCtx.createGain();
+                noteOsc.connect(noteGain); noteOsc.connect(audioCtx.destination);
+                noteOsc.frequency.setValueAtTime(freq, audioCtx.currentTime + (index * 0.08));
+                noteGain.gain.setValueAtTime(0.1, audioCtx.currentTime + (index * 0.08));
+                noteGain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (index * 0.08) + 0.2);
+                noteOsc.start(audioCtx.currentTime + (index * 0.08));
+                noteOsc.stop(audioCtx.currentTime + (index * 0.08) + 0.2);
+            });
+        }
+    }
+
+    // Level Progression with Finger Instructions
+    const levelProgression = [
+        { 
+            level: 1, requiredKills: 0, newKeys: ['a', 's', 'd', 'f', 'j', 'k', 'l', ';'], 
+            name: "Home Row Anchors",
+            instructions: [
+                { badge: "Left Hand", text: "Place Pinky on <b>A</b>, Ring on <b>S</b>, Middle on <b>D</b>, Index on <b>F</b>" },
+                { badge: "Right Hand", text: "Place Index on <b>J</b>, Middle on <b>K</b>, Ring on <b>L</b>, Pinky on <b>;</b>" },
+                { badge: "Golden Rule", text: "Always rest fingers on these 8 base keys. Do not look down at the keyboard!" }
+            ]
+        },
+        { 
+            level: 2, requiredKills: 10, newKeys: ['e', 'i'], 
+            name: "Top Row Reach (E, I)",
+            instructions: [
+                { badge: "Middle Finger", text: "Reach Left Middle finger UP from <b>D</b> to strike <b>E</b>" },
+                { badge: "Middle Finger", text: "Reach Right Middle finger UP from <b>K</b> to strike <b>I</b>" },
+                { badge: "Snap Back", text: "Immediately return fingers back to Home Row (<b>D</b> & <b>K</b>) after pressing." }
+            ]
+        },
+        { 
+            level: 3, requiredKills: 22, newKeys: ['r', 'u'], 
+            name: "Index Extensions (R, U)",
+            instructions: [
+                { badge: "Index Finger", text: "Reach Left Index finger UP from <b>F</b> to strike <b>R</b>" },
+                { badge: "Index Finger", text: "Reach Right Index finger UP from <b>J</b> to strike <b>U</b>" },
+                { badge: "Precision", text: "Keep other fingers resting softly on Home Row while reaching." }
+            ]
+        },
+        { 
+            level: 4, requiredKills: 35, newKeys: ['t', 'y', 'g', 'h'], 
+            name: "Center Stretches (T, Y, G, H)",
+            instructions: [
+                { badge: "Left Index", text: "Stretch Left Index rightward to hit <b>G</b> (Home) or UP-Right for <b>T</b>" },
+                { badge: "Right Index", text: "Stretch Right Index leftward to hit <b>H</b> (Home) or UP-Left for <b>Y</b>" }
+            ]
+        },
+        { 
+            level: 5, requiredKills: 50, newKeys: ['o', 'w', 'c', 'v'], 
+            name: "Outer & Bottom Row (O, W, C, V)",
+            instructions: [
+                { badge: "Ring Finger", text: "Reach Left Ring UP to <b>W</b> and Right Ring UP to <b>O</b>" },
+                { badge: "Bottom Row", text: "Curl Left Middle DOWN to <b>C</b> and Left Index DOWN to <b>V</b>" }
+            ]
+        }
+    ];
+
+    let currentLevelIndex = 0;
+    let activeKeysPool = [...levelProgression[0].newKeys];
+    let targets = [];
+    let score = 0;
+    let kills = 0;
+    let vitals = 100;
+    let gameActive = false; // Game starts paused for instructions
+
+    const stageEl = document.getElementById('game-stage');
+    const scoreEl = document.getElementById('score-val');
+    const killsEl = document.getElementById('kills-val');
+    const levelEl = document.getElementById('level-val');
+    const vitalsEl = document.getElementById('vitals-fill');
+    const modalEl = document.getElementById('instruction-modal');
+
+    function showInstructionModal(levelData) {
+        gameActive = false;
+        document.getElementById('modal-title').textContent = `Level ${levelData.level}: ${levelData.name}`;
+        
+        const guideContainer = document.getElementById('guide-content');
+        guideContainer.innerHTML = '';
+
+        levelData.instructions.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'guide-item';
+            row.innerHTML = `<span class="finger-badge">${item.badge}</span> <span>${item.text}</span>`;
+            guideContainer.appendChild(row);
+        });
+
+        modalEl.classList.remove('hidden');
+    }
+
+    function startStage() {
+        modalEl.classList.add('hidden');
+        gameActive = true;
+    }
+
+    function updateKeyboardVisuals() {
+        document.querySelectorAll('.key').forEach(keyEl => {
+            const keyChar = keyEl.id.replace('key-', '').replace('semicolon', ';');
+            if (activeKeysPool.includes(keyChar)) {
+                keyEl.classList.add('active');
+            } else {
+                keyEl.classList.remove('active');
+            }
+        });
+    }
+
+    function checkLevelProgression() {
+        const nextLevel = levelProgression[currentLevelIndex + 1];
+        if (nextLevel && kills >= nextLevel.requiredKills) {
+            currentLevelIndex++;
+            activeKeysPool.push(...nextLevel.newKeys);
+            
+            levelEl.textContent = nextLevel.level;
+            playSound('win');
+            updateKeyboardVisuals();
+            
+            // Pause game and pop up instruction modal for next level
+            showInstructionModal(nextLevel);
+        }
+    }
+
+    function spawnTarget() {
+        if (!gameActive) return;
+
+        const char = activeKeysPool[Math.floor(Math.random() * activeKeysPool.length)];
+        const targetEl = document.createElement('div');
+        targetEl.className = 'target-orb';
+        targetEl.textContent = char;
+
+        const stageWidth = stageEl.clientWidth - 50;
+        const posX = Math.floor(Math.random() * stageWidth);
+        
+        targetEl.style.left = `${posX}px`;
+        targetEl.style.top = `0px`;
+
+        stageEl.appendChild(targetEl);
+
+        targets.push({
+            element: targetEl, char: char, x: posX, y: 0,
+            speed: 0.7 + (kills * 0.03)
+        });
+    }
+
+    function updateGame() {
+        if (gameActive) {
+            for (let i = targets.length - 1; i >= 0; i--) {
+                const t = targets[i];
+                t.y += t.speed;
+                t.element.style.top = `${t.y}px`;
+
+                if (t.y >= stageEl.clientHeight - 46) {
+                    t.element.remove();
+                    targets.splice(i, 1);
+                    updateVitals(-12);
+                    playSound('error');
+                }
+            }
+        }
+        requestAnimationFrame(updateGame);
+    }
+
+    function updateVitals(amount) {
+        vitals = Math.min(100, Math.max(0, vitals + amount));
+        vitalsEl.style.width = `${vitals}%`;
+
+        if (vitals < 30) vitalsEl.style.backgroundColor = 'var(--error-pink)';
+        else if (vitals < 70) vitalsEl.style.backgroundColor = '#ffb703';
+        else vitalsEl.style.backgroundColor = 'var(--correct-green)';
+
+        if (vitals <= 0) {
+            gameActive = false;
+            stageEl.innerHTML = `<h2 style='color:var(--error-pink); margin-top:90px;'>PATIENT CRITICAL! GAME OVER</h2>`;
+        }
+    }
+
+    function fireLaser(targetObj) {
+        const laser = document.createElement('div');
+        laser.className = 'laser-beam';
+        laser.style.left = `${targetObj.x + 20}px`;
+        laser.style.top = `${stageEl.clientHeight - 20}px`;
+
+        stageEl.appendChild(laser);
+        setTimeout(() => laser.style.top = `${targetObj.y + 20}px`, 10);
+        setTimeout(() => laser.remove(), 150);
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (!gameActive) return;
+
+        const pressedKey = e.key.toLowerCase();
+        if (e.key === ' ' || e.key === ';') e.preventDefault();
+
+        let lowestTargetIndex = -1;
+        let maxY = -1;
+
+        for (let i = 0; i < targets.length; i++) {
+            if (targets[i].char === pressedKey && targets[i].y > maxY) {
+                maxY = targets[i].y;
+                lowestTargetIndex = i;
+            }
+        }
+
+        let keyVisualId = `key-${pressedKey}`;
+        if (pressedKey === ';') keyVisualId = 'key-semicolon';
+        const keyEl = document.getElementById(keyVisualId);
+
+        if (lowestTargetIndex !== -1) {
+            const hitTarget = targets[lowestTargetIndex];
+            
+            playSound('laser');
+            fireLaser(hitTarget);
+
+            setTimeout(() => {
+                playSound('boom');
+                hitTarget.element.remove();
+                targets.splice(lowestTargetIndex, 1);
+
+                score += 20;
+                kills++;
+                scoreEl.textContent = score;
+                killsEl.textContent = kills;
+
+                checkLevelProgression();
+            }, 100);
+
+            if (keyEl) {
+                keyEl.classList.add('press-correct');
+                setTimeout(() => keyEl.classList.remove('press-correct'), 150);
+            }
+        } else if (activeKeysPool.includes(pressedKey)) {
+            playSound('error');
+            if (keyEl) {
+                keyEl.classList.add('press-error');
+                setTimeout(() => keyEl.classList.remove('press-error'), 150);
+            }
+        }
+    });
+
+    // Initialize Game
+    updateKeyboardVisuals();
+    showInstructionModal(levelProgression[0]); // Load Level 1 instructions first
+    setInterval(spawnTarget, 2000);
+    requestAnimationFrame(updateGame);
+</script>
+</body>
+</html>
